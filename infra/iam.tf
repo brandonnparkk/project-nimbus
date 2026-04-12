@@ -6,31 +6,31 @@
 # Trust policy — allows Lambda service to assume this role
 # ---------------------------------------------------------------------------
 data "aws_iam_policy_document" "lambda_assume_role" {
-    statement {
-        sid = "LambdaAssumeRole"
-        effect = "Allow"
-        actions = ["sts:AssumeRole"]
+  statement {
+    sid     = "LambdaAssumeRole"
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
 
-        principals {
-            type = "Service"
-            identifiers = ["lambda.amazonaws.com"]
-        }
-
-        # prevents the "confused deputy attack", a malicious actor in a different account can trick a service into using your role.
-        condition {
-            test = "StringEquals"
-            variable = "aws:SourceAccount"
-            values = [data.aws_caller_identity.current.account_id]
-        }
+    principals {
+      type        = "Service"
+      identifiers = ["lambda.amazonaws.com"]
     }
+
+    # prevents the "confused deputy attack", a malicious actor in a different account can trick a service into using your role.
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
+  }
 }
 
 # ---------------------------------------------------------------------------
 # Lambda execution role — shared by both Lambda functions
 # ---------------------------------------------------------------------------
 resource "aws_iam_role" "lambda_execution" {
-    name = "${local.name_prefix}-lambda-execution"
-    assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
+  name               = "${local.name_prefix}-lambda-execution"
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
 }
 
 # ---------------------------------------------------------------------------
@@ -46,42 +46,42 @@ resource "aws_iam_role_policy_attachment" "lambda_basic_logging" {
 # Custom policy — CloudWatch metrics read access
 # ---------------------------------------------------------------------------
 data "aws_iam_policy_document" "cloudwatch_read" {
-   statement {
+  statement {
     # statement ID
     sid = "CloudWatchMetricsRead"
     # grants permissions
     effect = "Allow"
     # the specific API action being allowed
     actions = [
-        "cloudwatch:GetMetricData",
-        "cloudwatch:GetMetricStatistics",
-        "cloudwatch:ListMetrics",
-        "cloudwatch:DescribeAlarms",
+      "cloudwatch:GetMetricData",
+      "cloudwatch:GetMetricStatistics",
+      "cloudwatch:ListMetrics",
+      "cloudwatch:DescribeAlarms",
     ]
     # CloudWatch metrics APIs and Cost Explorer APIs don't support resource-level permissions
     resources = ["*"]
-   } 
+  }
 
-   statement {
-    sid = "CostExplorerRead"
+  statement {
+    sid    = "CostExplorerRead"
     effect = "Allow"
     actions = [
-        "ce:GetCostAndUsage",
-        "ce:GetCostForecast"
+      "ce:GetCostAndUsage",
+      "ce:GetCostForecast"
     ]
     resources = ["*"]
-   }
+  }
 }
 
 resource "aws_iam_policy" "cloudwatch_read" {
-    name = "${local.name_prefix}-cloudwatch-read"
-    description = "Allow Lambda to read CloudWatch metrics and Cost Explorer data"
-    policy = data.aws_iam_policy_document.cloudwatch_read.json
+  name        = "${local.name_prefix}-cloudwatch-read"
+  description = "Allow Lambda to read CloudWatch metrics and Cost Explorer data"
+  policy      = data.aws_iam_policy_document.cloudwatch_read.json
 }
 
 resource "aws_iam_role_policy_attachment" "lambda_cloudwatch_read" {
-    role = aws_iam_role.lambda_execution.name
-    policy_arn = aws_iam_policy.cloudwatch_read.arn
+  role       = aws_iam_role.lambda_execution.name
+  policy_arn = aws_iam_policy.cloudwatch_read.arn
 }
 
 # ---------------------------------------------------------------------------
@@ -126,7 +126,7 @@ data "aws_iam_policy_document" "sns_publish" {
     effect  = "Allow"
     actions = ["sns:Publish"]
     resources = [
-      "arn:aws:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:${local.name_prefix}-alerts",
+      aws_sns_topic.alerts.arn
     ]
   }
 }
@@ -146,26 +146,26 @@ resource "aws_iam_role_policy_attachment" "lambda_sns_publish" {
 # Custom policy — KMS encrypt/decrypt (scoped to our key)
 # ---------------------------------------------------------------------------
 data "aws_iam_policy_document" "kms_usage" {
-    statement {
-        sid = "KMSEncryptDecrypt"
-        effect = "Allow"
-        actions = [
-            "kms:Encrypt",
-            "kms:Decrypt",
-            "kms:GenerateDataKey",
-            "kms:DescribeKey"
-        ]
-        resources = [aws_kms_key.main.arn]
-    }
+  statement {
+    sid    = "KMSEncryptDecrypt"
+    effect = "Allow"
+    actions = [
+      "kms:Encrypt",
+      "kms:Decrypt",
+      "kms:GenerateDataKey",
+      "kms:DescribeKey"
+    ]
+    resources = [aws_kms_key.main.arn]
+  }
 }
 
 resource "aws_iam_policy" "kms_usage" {
-    name = "${local.name_prefix}-kms-usage"
-    description = "Allow Lambda to use the project KMS key for encrypt/decrypt"
-    policy = data.aws_iam_policy_document.kms_usage.json
+  name        = "${local.name_prefix}-kms-usage"
+  description = "Allow Lambda to use the project KMS key for encrypt/decrypt"
+  policy      = data.aws_iam_policy_document.kms_usage.json
 }
 
 resource "aws_iam_role_policy_attachment" "lambda_kms_usage" {
-    role       = aws_iam_role.lambda_execution.name
-    policy_arn = aws_iam_policy.kms_usage.arn
+  role       = aws_iam_role.lambda_execution.name
+  policy_arn = aws_iam_policy.kms_usage.arn
 }
